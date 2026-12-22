@@ -1,0 +1,31 @@
+name: APK
+on: [push, workflow_dispatch]
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    container: barichello/godot-ci:4.3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Preparar
+        run: |
+          apt-get update && apt-get install -y python3-numpy python3-pil
+          python3 gen.py
+          mkdir -p ~/.local/share/godot/export_templates ~/.config/godot
+          mv /root/.local/share/godot/export_templates/4.3.stable ~/.local/share/godot/export_templates/
+          cp /root/.config/godot/editor_settings-4*.tres ~/.config/godot/
+      - name: Testar
+        shell: bash
+        run: |
+          godot --headless --import
+          timeout 300 godot --headless -s test.gd 2>&1 | tee log.txt
+          grep -q "TESTE OK" log.txt
+          ! grep -q "SCRIPT ERROR" log.txt
+      - name: Gerar APK
+        run: |
+          mkdir build
+          godot --headless --export-debug Android build/ZonaCinzenta.apk
+          test -f build/ZonaCinzenta.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ZonaCinzenta-APK
+          path: build/ZonaCinzenta.apk
